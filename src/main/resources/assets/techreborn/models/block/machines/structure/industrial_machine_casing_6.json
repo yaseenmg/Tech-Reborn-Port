@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "techreborn:block/machines/structure/industrial_machine_casing",
+    "up": "techreborn:block/machines/structure/industrial_machine_casing",
+    "north": "techreborn:block/machines/structure/industrial_machine_casing_start",
+    "south": "techreborn:block/machines/structure/industrial_machine_casing_end",
+    "west": "techreborn:block/machines/structure/industrial_machine_casing_start",
+    "east": "techreborn:block/machines/structure/industrial_machine_casing_end",
+    "particle": "techreborn:block/machines/structure/industrial_machine_casing"
+  }
+}

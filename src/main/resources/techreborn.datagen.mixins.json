@@ -1,0 +1,14 @@
+{
+  "minVersion": "0.8.5",
+  "required": false,
+  "package": "techreborn.datagen.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "reborncore.refmap.json",
+  "plugin": "techreborn.datagen.mixin.TechRebornDatagenMixinPlugin",
+  "mixins": [
+    "MixinTextureMap"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

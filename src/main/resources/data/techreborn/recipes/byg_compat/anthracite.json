@@ -1,0 +1,29 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        {
+          "type": "forge:mod_loaded",
+          "modid": "byg"
+        }
+      ],
+      "recipe": {
+        "type": "techreborn:grinder",
+        "power": 5,
+        "time": 200,
+        "ingredients": [
+          {
+            "item": "byg:anthracite_ore"
+          }
+        ],
+        "results": [
+          {
+            "item": "byg:anthracite",
+            "count": 2
+          }
+        ]
+      }
+    }
+  ]
+}

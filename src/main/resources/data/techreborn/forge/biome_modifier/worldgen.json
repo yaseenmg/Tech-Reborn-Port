@@ -1,0 +1,22 @@
+{
+  "type": "techreborn:worldgen",
+  "ore_features": [
+    "techreborn:bauxite_ore",
+    "techreborn:cinnabar_ore",
+    "techreborn:galena_ore",
+    "techreborn:iridium_ore",
+    "techreborn:lead_ore",
+    "techreborn:peridot_ore",
+    "techreborn:pyrite_ore",
+    "techreborn:ruby_ore",
+    "techreborn:sapphire_ore",
+    "techreborn:sheldonite_ore",
+    "techreborn:silver_ore",
+    "techreborn:sodalite_ore",
+    "techreborn:sphalerite_ore",
+    "techreborn:tin_ore",
+    "techreborn:tungsten_ore"
+  ],
+  "rubber_tree_patch": "techreborn:rubber_tree_patch",
+  "oil_lake": "techreborn:oil_lake"
+}

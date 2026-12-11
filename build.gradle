@@ -1,0 +1,315 @@
+plugins {
+    id 'dev.architectury.loom' version '1.7.435'
+    id 'groovy'
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.mod_group_id
+
+base {
+    archivesName = 'Tech-Reborn-forge-1.20.1-port'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+    withSourcesJar()
+}
+
+repositories {
+    maven { url = 'https://maven.su5ed.dev/releases' }
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.architectury.dev/' }
+    maven { url = 'https://maven.blamejared.com/' }
+    maven { url = 'https://maven.shedaniel.me/' }
+    mavenCentral()
+}
+
+// Retain the upstream Groovy data-generation source tree as a Forge development
+// source set. It compiles against the native Minecraft/Forge classpath.
+sourceSets {
+    client {
+        java.srcDir 'src/client/java'
+        resources.srcDir 'src/client/resources'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    datagen {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    gametest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+// Forge's data run validates generated references against the source resources.
+sourceSets.main.resources.srcDir 'src/main/generated'
+
+// Loom registers the client resource directory with the client ProcessResources
+// task more than once (the explicit source set declaration above adds it again).
+// The duplicated entries are the same files, so let the copy proceed; generated
+// resources added later still win over the checked-in originals.
+tasks.withType(ProcessResources).configureEach {
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    // Data generator bookkeeping, not a mod resource.
+    exclude '**/.cache/**'
+}
+tasks.withType(AbstractArchiveTask).configureEach { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
+
+
+loom {
+    // Loom registers the client resource directory with the client ProcessResources
+    // task more than once (the explicit source set declaration above adds it again).
+    // The duplicated entries are the same files, so let the copy proceed; generated
+    // resources added later still win over the checked-in originals.
+
+    mixin {
+        useLegacyMixinAp = true
+        defaultRefmapName = 'reborncore.refmap.json'
+        // Register each source set explicitly so Loom configures its Mixin AP
+        // with the correct mapping environment and matching refmap filename.
+        // Without this, the client source set can emit a differently named
+        // refmap (or no usable remapped refmap), causing runtime injection
+        // failures in client-side Mixin target remapping.
+        add(sourceSets.main, 'reborncore.refmap.json')
+        add(sourceSets.client, 'reborncore.client.refmap.json')
+    }
+
+    forge {
+        mixinConfigs = [
+            'reborncore.common.mixins.json',
+            'reborncore.client.mixins.json',
+            'techreborn.datagen.mixins.json'
+        ]
+
+        // Data generation is configured below through Loom's run DSL. This
+        // avoids the deprecated legacy dataGen/launches configuration API.
+        // Convert the merged Yarn Access Widener into Forge's Access Transformer
+        // format during the Forge remap pipeline.
+        convertAccessWideners = true
+        extraAccessWideners.add('techreborn-merged.accesswidener')
+    }
+
+    // Keep upstream's Yarn names: this avoids a destructive mass-remap of
+    // RebornCore and Tech Reborn's 500+ Java classes.
+    accessWidenerPath = file('src/main/resources/techreborn-merged.accesswidener')
+
+    mods {
+        reborncore {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+        techreborn {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+            // Development-only source sets are available to their Forge run
+            // configurations but are not added to the distributable JAR.
+            sourceSet sourceSets.datagen
+            sourceSet sourceSets.gametest
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings "net.fabricmc:yarn:${yarn_version}:v2"
+    forge "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    // Fabric Transfer and Team Reborn Energy have been replaced by the Forge-native
+    // RebornCore APIs in this port. No Fabric API runtime mod is required.
+
+    // MixinExtras was removed: the only use (@ModifyReturnValue in
+    // MixinLivingEntity) is now a plain cancellable @Inject, so no extra runtime
+    // library, nested jar or mixin plugin is needed.
+
+    // REI integration is optional and client-only. The code compiles against
+    // REI Forge and Architectury, but neither is bundled as a mandatory mod.
+    // REI's Forge artifact is compiled with Mojang official mappings while this
+    // project keeps Yarn mappings; modCompileOnly makes Loom remap it into the
+    // project mapping space.
+    modCompileOnly "me.shedaniel:RoughlyEnoughItems-forge:${rei_version}"
+    // JEI optional client integration (user installs JEI at runtime)
+    // API-only: full forge jar embeds common/lib and duplicates classes under Loom remap
+    modCompileOnly "mezz.jei:jei-1.20.1-forge-api:${jei_version}"
+    modCompileOnly "mezz.jei:jei-1.20.1-common-api:${jei_version}"
+    modCompileOnly "dev.architectury:architectury-forge:${architectury_version}"
+
+    // Native Forge data-generation providers are Groovy sources.
+    datagenImplementation 'org.apache.groovy:groovy:4.0.10'
+    // Forge's mod scan instantiates the Groovy @Mod.EventBusSubscriber while
+    // runData is starting. Keep Groovy on the launch runtime classpath as well
+    // as the datagen compile classpath so the subscriber can be loaded.
+    runtimeOnly 'org.apache.groovy:groovy:4.0.10'
+    // Forge does not discover ordinary library dependencies from runtimeOnly;
+    // this also places Groovy on the Forge ModLauncher bootstrap classpath.
+    forgeRuntimeLibrary 'org.apache.groovy:groovy:4.0.10'
+    gametestImplementation 'org.apache.groovy:groovy:4.0.10'
+    gametestImplementation('com.google.truth:truth:1.1.3') {
+        exclude group: 'com.google.guava'
+        exclude group: 'org.ow2.asm'
+    }
+
+    // Mixin annotation processing for common, client and data-gen mixin refmaps.
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    clientAnnotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
+loom {
+    // Forge DataGen uses the run configuration DSL. `programArgs` is the
+    // RunConfigSettings API; `arg()` is not a Loom run-config method.
+    runs {
+        data {
+            data()
+            name 'Tech Reborn Data Generation'
+            runDir 'build/datagen'
+            vmArg '-Dtechreborn.datagen=true'
+            programArgs '--all', '--mod', 'techreborn'
+            programArgs '--existing', file('src/main/resources').absolutePath
+            programArgs '--output', file('src/main/generated').absolutePath
+            // Run DataGen with both mods and the Groovy provider source set.
+            mods {
+                reborncore {
+                    sourceSet sourceSets.main
+                    sourceSet sourceSets.client
+                }
+                techreborn {
+                    sourceSet sourceSets.main
+                    sourceSet sourceSets.client
+                    sourceSet sourceSets.datagen
+                }
+            }
+        }
+    }
+}
+
+// Keep the development-only generators and Forge-native game tests compiled
+// by a normal build, while leaving both source sets out of the distributable JAR.
+tasks.named('build') {
+    dependsOn tasks.named('datagenClasses')
+    dependsOn tasks.named('gametestClasses')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+
+    // Print expanded javac diagnostics and avoid javac's small default error cap.
+    // Applied to both common and client JavaCompile tasks.
+    options.compilerArgs.addAll([
+        '-Xdiags:verbose',
+        '-Xmaxerrs', '10000',
+        '-Xmaxwarns', '10000'
+    ])
+}
+
+// Common and client mixins use separate source sets and refmap files.
+// Verify both generated resources before packaging so a missing mapping file
+// fails with a direct diagnostic instead of crashing during Mixin application.
+def commonMixinRefmap = layout.buildDirectory.file('classes/java/main/reborncore.refmap.json')
+def clientMixinRefmap = layout.buildDirectory.file('classes/java/client/reborncore.client.refmap.json')
+
+tasks.register('verifyMixinRefmaps') {
+    group = 'verification'
+    description = 'Ensures the common and client Mixin reference maps are generated and valid before packaging.'
+    dependsOn tasks.named('compileJava')
+    dependsOn tasks.named('compileClientJava')
+    inputs.files(commonMixinRefmap, clientMixinRefmap)
+    doLast {
+        [commonMixinRefmap, clientMixinRefmap].each { refmapProvider ->
+            def refmapFile = refmapProvider.get().asFile
+            if (!refmapFile.isFile() || refmapFile.length() == 0L) {
+                throw new GradleException("Missing Mixin refmap: ${refmapFile}. Check Loom's Mixin source-set configuration.")
+            }
+            try {
+                def parsed = new groovy.json.JsonSlurper().parse(refmapFile)
+                if (!(parsed instanceof Map)) {
+                    throw new IllegalStateException('Refmap root must be a JSON object')
+                }
+            } catch (Exception exception) {
+                throw new GradleException("Invalid Mixin refmap JSON: ${refmapFile}", exception)
+            }
+        }
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/mods.toml') {
+        expand version: project.version
+    }
+}
+
+
+// The port includes checked-in blockstates, models and recipes in main/resources.
+// Data generation is optional; validate both those resources and any generated overrides.
+tasks.register('verifyGeneratedResources') {
+    group = 'verification'
+    description = 'Generates and checks the TechReborn resources required before packaging.'
+    dependsOn tasks.named('runData')
+    def generatedBlockstates = file('src/main/generated/assets/techreborn/blockstates')
+    def sourceBlockstates = file('src/main/resources/assets/techreborn/blockstates')
+    def generatedRecipes = file('src/main/generated/data/techreborn/recipes')
+    def sourceRecipes = file('src/main/resources/data/techreborn/recipes')
+    def generatedConfiguredFeatures = file('src/main/generated/data/techreborn/worldgen/configured_feature')
+    def generatedPlacedFeatures = file('src/main/generated/data/techreborn/worldgen/placed_feature')
+    doLast {
+        if (project.hasProperty('skipGeneratedCheck')) {
+            return
+        }
+        def jsonCount = { File directory ->
+            directory.isDirectory() ? project.fileTree(directory).matching { include '**/*.json' }.files.size() : 0
+        }
+        def blockstateCount = Math.max(jsonCount(generatedBlockstates), jsonCount(sourceBlockstates))
+        def recipeCount = Math.max(jsonCount(generatedRecipes), jsonCount(sourceRecipes))
+        def configuredFeatureCount = jsonCount(generatedConfiguredFeatures)
+        def placedFeatureCount = jsonCount(generatedPlacedFeatures)
+        if (blockstateCount < 100 || recipeCount < 100 || configuredFeatureCount < 18 || placedFeatureCount < 18) {
+            throw new GradleException("TechReborn resources are missing or incomplete (blockstates=${blockstateCount}, recipes=${recipeCount}, configured features=${configuredFeatureCount}, placed features=${placedFeatureCount}). " +
+                "Check src/main/resources and src/main/generated before building. Use -PskipGeneratedCheck=true to bypass.")
+        }
+    }
+}
+
+// The data run includes the datagen mod source set at runtime, but Loom does
+// not automatically compile that source set before launching runData. Without
+// this dependency the GatherDataEvent subscriber is absent and Forge reports
+// success after generating only its cache file.
+tasks.named('runData') {
+    dependsOn tasks.named('datagenClasses')
+    // The data run is launched with -mixin.config reborncore.client.mixins.json, and that file lives in
+    // src/client/resources. Without the client classes/resources built first (a fresh checkout has no
+    // build/ folder) Mixin fails with "reborncore.client.mixins.json was invalid or could not be read".
+    dependsOn tasks.named('clientClasses')
+}
+
+jar {
+    dependsOn tasks.named('clientClasses')
+    dependsOn tasks.named('verifyGeneratedResources')
+    dependsOn tasks.named('verifyMixinRefmaps')
+    from(sourceSets.client.output) {
+        // Add this generated mapping file explicitly below so its presence in
+        // the final archive is not dependent on the source-set output filters.
+        exclude 'reborncore.client.refmap.json'
+    }
+    from(clientMixinRefmap)
+    manifest {
+        attributes([
+            'MixinConfigs': 'reborncore.common.mixins.json,reborncore.client.mixins.json,techreborn.datagen.mixins.json'
+        ])
+    }
+}
+
+sourcesJar {
+    from sourceSets.client.allSource
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            artifactId = 'techreborn-forge-1.20.1'
+            from components.java
+        }
+    }
+}

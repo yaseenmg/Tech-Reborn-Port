@@ -1,0 +1,13 @@
+{
+  "loader": "forge:fluid_container",
+  "flip_gas": false,
+  "cover_is_mask": false,
+  "apply_fluid_luminosity": true,
+  "textures": {
+    "particle": "minecraft:item/bucket",
+    "base": "techreborn:item/bucket_container_base",
+    "fluid": "techreborn:item/bucket_background"
+  },
+  "fluid": "techreborn:nitrogen",
+  "parent": "forge:item/bucket"
+}

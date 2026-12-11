@@ -1,0 +1,29 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        {
+          "type": "forge:mod_loaded",
+          "modid": "ae2"
+        }
+      ],
+      "recipe": {
+        "type": "techreborn:grinder",
+        "power": 2,
+        "time": 300,
+        "ingredients": [
+          {
+            "tag": "c:certus_quartz_ores"
+          }
+        ],
+        "results": [
+          {
+            "item": "ae2:certus_quartz_dust",
+            "count": 5
+          }
+        ]
+      }
+    }
+  ]
+}
